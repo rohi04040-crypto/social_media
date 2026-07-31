@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Commons — a small feed</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
+:root {
+  --parchment:#edeae1; --ink:#24272b; --panel:#fff; --rule:#dad4c4;
+  --signal:#3b6e8f; --signal-dark:#2a5470; --warm:#b5563d; --muted:#6b6a63; --radius:4px;
+  --shadow:0 1px 2px rgba(36,39,43,.06),0 3px 12px rgba(36,39,43,.05);
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--parchment); color:var(--ink); font-family:'Inter',system-ui,sans-serif; line-height:1.55; }
+h1,h2,h3,.display { font-family:'Newsreader',Georgia,serif; font-style:italic; font-weight:600; letter-spacing:-.005em; }
+a { color:inherit; text-decoration:none; cursor:pointer; }
+:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+.mono { font-family:'JetBrains Mono',monospace; }
+.wrap { max-width:720px; margin:0 auto; padding:0 20px; }
+header.site { border-bottom:1px solid var(--rule); background:var(--parchment); position:sticky; top:0; z-index:20; }
+.site-bar { display:flex; align-items:center; justify-content:space-between; padding:14px 0; gap:16px; flex-wrap:wrap; }
+.brand { font-family:'Newsreader',serif; font-style:italic; font-size:1.4rem; font-weight:600; display:flex; align-items:baseline; gap:8px; }
+.brand small { font-family:'JetBrains Mono',monospace; font-style:normal; font-size:.56rem; font-weight:500; letter-spacing:.1em; text-transform:uppercase; color:var(--signal); }
+nav.main-nav { display:flex; align-items:center; gap:14px; font-size:.86rem; font-weight:500; }
+nav.main-nav a, nav.main-nav button { color:var(--ink); opacity:.72; transition:opacity .15s; background:none; border:none; font:inherit; cursor:pointer; padding:0; }
+nav.main-nav a:hover, nav.main-nav button:hover { opacity:1; }
+main { min-height:60vh; padding:26px 0 70px; }
+footer.site { border-top:1px solid var(--rule); padding:20px 0; font-size:.76rem; color:var(--muted); }
+.eyebrow { font-family:'JetBrains Mono',monospace; font-size:.66rem; font-weight:500; letter-spacing:.1em; text-transform:uppercase; color:var(--warm); margin-bottom:6px; display:block; }
+.page-title { font-size:clamp(1.5rem,4vw,2rem); margin:0 0 4px; }
+.page-sub { color:var(--muted); font-size:.9rem; margin:0 0 18px; }
+.tabs { display:flex; gap:4px; margin-bottom:18px; border-bottom:1px solid var(--rule); }
+.tabs button { background:none; border:none; font:inherit; font-size:.86rem; font-weight:600; padding:8px 4px; margin-right:16px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
+.tabs button.active { color:var(--ink); border-bottom-color:var(--signal); }
+.composer { background:var(--panel); border:1px solid var(--rule); border-radius:var(--radius); padding:14px 16px; margin-bottom:20px; }
+.composer textarea { width:100%; border:none; resize:none; font-family:'Inter',sans-serif; font-size:.94rem; min-height:56px; outline:none; background:transparent; color:var(--ink); }
+.composer-row { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:6px; border-top:1px solid var(--rule); padding-top:9px; }
+.composer input.image-field { border:1px solid var(--rule); border-radius:var(--radius); padding:7px 10px; font-size:.8rem; flex:1; margin-right:auto; }
+.post-card { background:var(--panel); border:1px solid var(--rule); border-radius:var(--radius); padding:15px 17px; margin-bottom:13px; position:relative; box-shadow:var(--shadow); }
+.post-card::before { content:''; position:absolute; top:-5px; left:20px; width:9px; height:9px; border-radius:50%; background:var(--warm); box-shadow:0 1px 2px rgba(0,0,0,.2); }
+.post-head { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+.avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid var(--rule); flex-shrink:0; }
+.post-head .who { display:flex; flex-direction:column; }
+.post-head .who .name { font-weight:600; font-size:.9rem; }
+.post-head .who .name:hover { text-decoration:underline; }
+.post-head .stamp { font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--muted); }
+.post-body { font-size:.94rem; margin:0 0 11px; white-space:pre-wrap; }
+.post-image { width:100%; border-radius:var(--radius); border:1px solid var(--rule); margin-bottom:11px; display:block; max-height:360px; object-fit:cover; }
+.post-actions { display:flex; align-items:center; gap:16px; border-top:1px solid var(--rule); padding-top:9px; }
+.action-btn { display:inline-flex; align-items:center; gap:6px; background:none; border:none; font:inherit; font-size:.83rem; font-weight:600; color:var(--muted); cursor:pointer; padding:0; }
+.action-btn:hover { color:var(--ink); }
+.action-btn.liked { color:var(--warm); }
+.delete-link { margin-left:auto; font-size:.76rem; color:var(--muted); text-decoration:underline; background:none; border:none; cursor:pointer; }
+.delete-link:hover { color:var(--warm); }
+.comments-block { margin-top:11px; border-top:1px dashed var(--rule); padding-top:11px; }
+.comment { display:flex; gap:9px; margin-bottom:9px; }
+.comment .avatar { width:26px; height:26px; }
+.comment-body { background:var(--parchment); border-radius:var(--radius); padding:7px 11px; font-size:.85rem; flex:1; }
+.comment-body .cname { font-weight:600; margin-right:6px; }
+.comment-form { display:flex; gap:8px; margin-top:8px; }
+.comment-form input { flex:1; border:1px solid var(--rule); border-radius:var(--radius); padding:8px 11px; font-size:.84rem; font-family:inherit; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:9px 15px; border-radius:var(--radius); border:1px solid var(--ink); font-family:'Inter',sans-serif; font-size:.84rem; font-weight:600; cursor:pointer; background:var(--ink); color:var(--parchment); transition:background .15s,transform .1s; }
+.btn:hover { background:var(--signal-dark); border-color:var(--signal-dark); }
+.btn:active { transform:scale(.98); }
+.btn.outline { background:transparent; color:var(--ink); }
+.btn.signal { background:var(--signal); border-color:var(--signal); }
+.btn.signal:hover { background:var(--signal-dark); border-color:var(--signal-dark); }
+.btn.small { padding:6px 12px; font-size:.76rem; }
+.btn.block { width:100%; }
+.btn.following { background:var(--parchment); color:var(--ink); border-color:var(--rule); }
+.form-card { max-width:370px; margin:20px auto; background:var(--panel); border:1px solid var(--rule); border-radius:var(--radius); padding:26px; }
+.form-card h2 { margin-top:0; }
+label { display:block; font-size:.78rem; font-weight:600; margin:11px 0 5px; }
+input[type=text],input[type=email],input[type=password] { width:100%; padding:9px 12px; border:1px solid var(--rule); border-radius:var(--radius); font-family:inherit; font-size:.9rem; background:#fff; color:var(--ink); }
+.form-note { font-size:.8rem; margin-top:13px; color:var(--muted); }
+.error-box { background:#fbe9e4; color:var(--warm); border:1px solid #eec3b6; padding:9px 13px; border-radius:var(--radius); font-size:.82rem; margin-top:11px; display:none; }
+.error-box.show { display:block; }
+.profile-head { display:flex; gap:16px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+.profile-head .avatar { width:64px; height:64px; }
+.profile-head h1 { margin:0 0 4px; }
+.profile-bio { color:var(--muted); font-size:.88rem; margin:4px 0 10px; max-width:460px; }
+.profile-stats { display:flex; gap:18px; font-size:.84rem; margin-bottom:16px; }
+.profile-stats b { font-family:'Newsreader',serif; font-style:normal; font-weight:600; }
+.profile-actions { margin-left:auto; }
+.people-list { display:flex; flex-direction:column; gap:9px; }
+.person-row { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--rule); border-radius:var(--radius); padding:11px 13px; }
+.person-row .avatar { width:38px; height:38px; }
+.person-row .info { flex:1; }
+.person-row .info .name { font-weight:600; font-size:.9rem; }
+.person-row .info .bio { font-size:.78rem; color:var(--muted); }
+.empty-state { text-align:center; padding:44px 20px; color:var(--muted); }
+.empty-state h2 { margin-bottom:8px; }
+.loading { padding:32px 0; text-align:center; color:var(--muted); font-size:.88rem; }
+.back-link { font-size:.81rem; color:var(--signal); font-weight:600; display:inline-block; margin-bottom:12px; }
+.view { display:none; }
+.view.active { display:block; }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap site-bar">
+    <a class="brand" onclick="go('home')">Commons <small>a small feed</small></a>
+    <nav class="main-nav" id="auth-nav-slot"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- HOME / FEED -->
+  <section class="view active" id="view-home">
+    <span class="eyebrow">Feed</span>
+    <h1 class="page-title">What's going on</h1>
+    <p class="page-sub">A small board for the people you know.</p>
+    <div class="tabs" id="feed-tabs" style="display:none;">
+      <button class="active" data-tab="all">Everyone</button>
+      <button data-tab="following">Following</button>
+    </div>
+    <div class="composer" id="composer" style="display:none;">
+      <textarea id="post-body" placeholder="Share something…" maxlength="1000"></textarea>
+      <div class="composer-row">
+        <input type="text" class="image-field" id="post-image" placeholder="Image URL (optional)" />
+        <button class="btn signal small" onclick="submitPost()">Post</button>
+      </div>
+      <div class="error-box" id="composer-error"></div>
+    </div>
+    <div id="feed-slot"></div>
+  </section>
+
+  <!-- POST DETAIL -->
+  <section class="view" id="view-post"><div id="post-slot"></div></section>
+
+  <!-- PROFILE -->
+  <section class="view" id="view-profile"><div id="profile-slot"></div></section>
+
+  <!-- LOGIN -->
+  <section class="view" id="view-login">
+    <div class="form-card">
+      <h2>Log in</h2>
+      <form onsubmit="return handleLogin(event)">
+        <label>Email</label><input type="email" id="login-email" required />
+        <label>Password</label><input type="password" id="login-password" required />
+        <button class="btn signal block" type="submit" style="margin-top:16px;">Log in</button>
+        <div class="error-box" id="login-error"></div>
+      </form>
+      <p class="form-note">No account yet? <a onclick="go('register')" style="color:var(--signal); font-weight:600;">Sign up</a></p>
+      <p class="form-note" style="opacity:.75;">Try a demo account: <span class="mono">maya@example.com</span> / <span class="mono">password123</span></p>
+    </div>
+  </section>
+
+  <!-- REGISTER -->
+  <section class="view" id="view-register">
+    <div class="form-card">
+      <h2>Create an account</h2>
+      <form onsubmit="return handleRegister(event)">
+        <label>Full name</label><input type="text" id="reg-name" required />
+        <label>Email</label><input type="email" id="reg-email" required />
+        <label>Password</label><input type="password" id="reg-password" minlength="6" required />
+        <button class="btn signal block" type="submit" style="margin-top:16px;">Sign up</button>
+        <div class="error-box" id="register-error"></div>
+      </form>
+      <p class="form-note">Already have an account? <a onclick="go('login')" style="color:var(--signal); font-weight:600;">Log in</a></p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site"><div class="wrap">Commons — a demo social app. Runs entirely in your browser; nothing is sent to a server.</div></footer>
+
+<script>
+/* ---------- Seed data ---------- */
+const SEED_USERS = [
+  { id:1, name:'Maya Chen', email:'maya@example.com', password:'password123', bio:'Ceramicist. Slow mornings, hot coffee.', avatar_url:'https://i.pravatar.cc/150?img=47' },
+  { id:2, name:'Diego Ortiz', email:'diego@example.com', password:'password123', bio:'Trail runner. Always looking for the next ridge.', avatar_url:'https://i.pravatar.cc/150?img=12' },
+  { id:3, name:'Priya Nair', email:'priya@example.com', password:'password123', bio:'Building small tools. Reader of long books.', avatar_url:'https://i.pravatar.cc/150?img=32' },
+  { id:4, name:'Sam Okafor', email:'sam@example.com', password:'password123', bio:'Plants, film photography, quiet Sundays.', avatar_url:'https://i.pravatar.cc/150?img=5' }
+];
+const SEED_POSTS = [
+  { id:1, user_id:1, body:"Pulled a new batch of mugs out of the kiln this morning — the glaze finally came out the way I wanted.", image_url:'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=600', created_at: hoursAgo(5) },
+  { id:2, user_id:2, body:'Ran the ridge trail before sunrise. Cold enough to see my breath the whole way up.', image_url:'https://images.unsplash.com/photo-1502904550040-7534597429ae?w=600', created_at: hoursAgo(9) },
+  { id:3, user_id:3, body:'Finished a little weekend project: a tiny script that reminds me to stand up every hour. Shockingly effective.', image_url:'', created_at: hoursAgo(27) },
+  { id:4, user_id:4, body:'The monstera finally pushed out a new leaf. Small joys.', image_url:'https://images.unsplash.com/photo-1614594975525-e45190c55d0b?w=600', created_at: hoursAgo(30) },
+  { id:5, user_id:1, body:'Studio question: matte or glossy glaze for a set of everyday bowls?', image_url:'', created_at: hoursAgo(50) },
+  { id:6, user_id:2, body:'Gear check for anyone starting trail running: good socks matter more than good shoes. Fight me.', image_url:'', created_at: hoursAgo(70) }
+];
+const SEED_COMMENTS = [
+  { id:1, post_id:1, user_id:3, body:'That blue is gorgeous.' },
+  { id:2, post_id:1, user_id:4, body:'Okay but I need one of these mugs.' },
+  { id:3, post_id:2, user_id:1, body:'Absolutely worth the early alarm.' },
+  { id:4, post_id:4, user_id:3, body:'Monstera propagation tips please!' },
+  { id:5, post_id:5, user_id:4, body:'Matte, always matte.' },
+  { id:6, post_id:6, user_id:3, body:'Extremely real. Blisters taught me this the hard way.' }
+];
+const SEED_LIKES = [ [1,3],[1,4],[1,2], [2,1],[2,3], [3,2], [4,1],[4,3],[4,2], [5,4], [6,3] ]; // [postId, userId]
+const SEED_FOLLOWS = [ [1,3],[1,2], [2,1], [3,1],[3,4], [4,1],[4,2] ]; // [followerId, followeeId]
+
+function hoursAgo(h) { return new Date(Date.now() - h * 3600 * 1000).toISOString(); }
+
+let users = [], posts = [], comments = [], likes = [], follows = [];
+let currentUser = null;
+let nextUserId = 5, nextPostId = 7, nextCommentId = 7;
+
+async function loadState() {
+  try { users = JSON.parse((await window.storage.get('users')).value); } catch (e) { users = SEED_USERS.map(u=>({...u})); await persist('users', users); }
+  try { posts = JSON.parse((await window.storage.get('posts')).value); } catch (e) { posts = SEED_POSTS.map(p=>({...p})); await persist('posts', posts); }
+  try { comments = JSON.parse((await window.storage.get('comments')).value); } catch (e) { comments = SEED_COMMENTS.map(c=>({...c})); await persist('comments', comments); }
+  try { likes = JSON.parse((await window.storage.get('likes')).value); } catch (e) { likes = SEED_LIKES.map(([p,u])=>({post_id:p,user_id:u})); await persist('likes', likes); }
+  try { follows = JSON.parse((await window.storage.get('follows')).value); } catch (e) { follows = SEED_FOLLOWS.map(([f,t])=>({follower_id:f,followee_id:t})); await persist('follows', follows); }
+  try { currentUser = JSON.parse((await window.storage.get('currentUser')).value); } catch (e) { currentUser = null; }
+  try { const ids = JSON.parse((await window.storage.get('nextIds')).value); nextUserId=ids.u; nextPostId=ids.p; nextCommentId=ids.c; } catch (e) { await persist('nextIds', {u:nextUserId,p:nextPostId,c:nextCommentId}); }
+}
+async function persist(key, value) { try { await window.storage.set(key, JSON.stringify(value)); } catch (e) { console.error(e); } }
+async function saveIds() { await persist('nextIds', { u: nextUserId, p: nextPostId, c: nextCommentId }); }
+
+function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str == null ? '' : String(str); return d.innerHTML; }
+function timeAgo(iso) {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins/60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs/24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+}
+function userById(id) { return users.find(u => u.id === id); }
+
+/* ---------- Routing ---------- */
+function go(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  window.scrollTo(0,0);
+  if (view === 'home') renderFeed();
+}
+function goPost(id) {
+  renderPost(id);
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-post').classList.add('active');
+  window.scrollTo(0,0);
+}
+function goProfile(id) {
+  renderProfile(id);
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-profile').classList.add('active');
+  window.scrollTo(0,0);
+}
+
+/* ---------- Auth ---------- */
+function renderAuthNav() {
+  const slot = document.getElementById('auth-nav-slot');
+  if (currentUser) {
+    slot.innerHTML = `<a onclick="goProfile(${currentUser.id})">${escapeHtml(currentUser.name)}</a><button class="btn small outline" onclick="handleLogout()">Log out</button>`;
+    document.getElementById('composer').style.display = 'block';
+    document.getElementById('feed-tabs').style.display = 'flex';
+  } else {
+    slot.innerHTML = `<a onclick="go('login')">Log in</a><a onclick="go('register')">Sign up</a>`;
+    document.getElementById('composer').style.display = 'none';
+    document.getElementById('feed-tabs').style.display = 'none';
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+  const errorBox = document.getElementById('login-error');
+  errorBox.classList.remove('show');
+  const user = users.find(u => u.email === email);
+  if (!user || user.password !== password) {
+    errorBox.textContent = 'Invalid email or password.';
+    errorBox.classList.add('show');
+    return false;
+  }
+  currentUser = { id: user.id, name: user.name, email: user.email };
+  await persist('currentUser', currentUser);
+  renderAuthNav();
+  go('home');
+  return false;
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim().toLowerCase();
+  const password = document.getElementById('reg-password').value;
+  const errorBox = document.getElementById('register-error');
+  errorBox.classList.remove('show');
+  if (users.find(u => u.email === email)) {
+    errorBox.textContent = 'An account with that email already exists.';
+    errorBox.classList.add('show');
+    return false;
+  }
+  const avatarSeed = Math.floor(Math.random()*70)+1;
+  const user = { id: nextUserId++, name, email, password, bio: '', avatar_url: `https://i.pravatar.cc/150?img=${avatarSeed}` };
+  users.push(user);
+  await persist('users', users);
+  await saveIds();
+  currentUser = { id: user.id, name: user.name, email: user.email };
+  await persist('currentUser', currentUser);
+  renderAuthNav();
+  go('home');
+  return false;
+}
+
+async function handleLogout() {
+  currentUser = null;
+  await persist('currentUser', null);
+  renderAuthNav();
+  go('home');
+}
+
+/* ---------- Post card rendering ---------- */
+function postWithMeta(p) {
+  const author = userById(p.user_id);
+  const likeCount = likes.filter(l => l.post_id === p.id).length;
+  const commentCount = comments.filter(c => c.post_id === p.id).length;
+  const likedByMe = currentUser ? likes.some(l => l.post_id === p.id && l.user_id === currentUser.id) : false;
+  return { ...p, author_name: author ? author.name : 'Unknown', author_avatar: author ? author.avatar_url : '', like_count: likeCount, comment_count: commentCount, likedByMe };
+}
+
+function postCardHtml(pRaw) {
+  const p = postWithMeta(pRaw);
+  return `
+    <article class="post-card" data-post-id="${p.id}">
+      <div class="post-head">
+        <a onclick="goProfile(${p.user_id})"><img class="avatar" src="${escapeHtml(p.author_avatar)}" alt="${escapeHtml(p.author_name)}" /></a>
+        <div class="who">
+          <a class="name" onclick="goProfile(${p.user_id})">${escapeHtml(p.author_name)}</a>
+          <span class="stamp mono">${timeAgo(p.created_at)}</span>
+        </div>
+        ${currentUser && currentUser.id === p.user_id ? `<button class="delete-link" onclick="deletePost(${p.id})">Delete</button>` : ''}
+      </div>
+      <p class="post-body"><a onclick="goPost(${p.id})">${escapeHtml(p.body)}</a></p>
+      ${p.image_url ? `<img class="post-image" src="${escapeHtml(p.image_url)}" alt="" />` : ''}
+      <div class="post-actions">
+        <button class="action-btn ${p.likedByMe ? 'liked' : ''}" onclick="toggleLike(${p.id})">
+          <span class="icon">${p.likedByMe ? '♥' : '♡'}</span> <span>${p.like_count}</span>
+        </button>
+        <a class="action-btn" onclick="goPost(${p.id})">💬 ${p.comment_count}</a>
+      </div>
+    </article>
+  `;
+}
+
+let currentFeedTab = 'all';
+function renderFeed() {
+  const slot = document.getElementById('feed-slot');
+  let list = [...posts].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+  if (currentFeedTab === 'following' && currentUser) {
+    const followingIds = follows.filter(f => f.follower_id === currentUser.id).map(f => f.followee_id);
+    list = list.filter(p => followingIds.includes(p.user_id) || p.user_id === currentUser.id);
+  }
+  if (list.length === 0) {
+    slot.innerHTML = `<div class="empty-state"><h2>Nothing here yet</h2><p>${currentFeedTab === 'following' ? 'Follow a few people to see their posts here.' : 'Be the first to share something.'}</p></div>`;
+    return;
+  }
+  slot.innerHTML = list.map(postCardHtml).join('');
+}
+document.querySelectorAll('#feed-tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#feed-tabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFeedTab = btn.dataset.tab;
+    renderFeed();
+  });
+});
+
+async function submitPost() {
+  const errorBox = document.getElementById('composer-error');
+  errorBox.classList.remove('show');
+  if (!currentUser) { go('login'); return; }
+  const body = document.getElementById('post-body').value.trim();
+  const image_url = document.getElementById('post-image').value.trim();
+  if (!body) { errorBox.textContent = 'Write something first.'; errorBox.classList.add('show'); return; }
+  posts.push({ id: nextPostId++, user_id: currentUser.id, body, image_url, created_at: new Date().toISOString() });
+  await persist('posts', posts);
+  await saveIds();
+  document.getElementById('post-body').value = '';
+  document.getElementById('post-image').value = '';
+  renderFeed();
+}
+
+async function toggleLike(postId) {
+  if (!currentUser) { go('login'); return; }
+  const existing = likes.findIndex(l => l.post_id === postId && l.user_id === currentUser.id);
+  if (existing >= 0) likes.splice(existing, 1); else likes.push({ post_id: postId, user_id: currentUser.id });
+  await persist('likes', likes);
+  // re-render whichever view is showing this post
+  if (document.getElementById('view-home').classList.contains('active')) renderFeed();
+  if (document.getElementById('view-post').classList.contains('active')) renderPost(postId);
+  if (document.getElementById('view-profile').classList.contains('active')) {
+    const shown = document.getElementById('profile-slot').dataset.userId;
+    if (shown) renderProfile(Number(shown));
+  }
+}
+
+async function deletePost(postId) {
+  if (!confirm('Delete this post?')) return;
+  posts = posts.filter(p => p.id !== postId);
+  comments = comments.filter(c => c.post_id !== postId);
+  likes = likes.filter(l => l.post_id !== postId);
+  await persist('posts', posts);
+  await persist('comments', comments);
+  await persist('likes', likes);
+  go('home');
+}
+
+/* ---------- Post detail ---------- */
+function renderPost(postId) {
+  const slot = document.getElementById('post-slot');
+  const post = posts.find(p => p.id === postId);
+  if (!post) { slot.innerHTML = `<div class="empty-state"><h2>Post not found</h2></div>`; return; }
+  const postComments = comments.filter(c => c.post_id === postId);
+
+  slot.innerHTML = `
+    <a class="back-link" onclick="go('home')">&larr; Back to feed</a>
+    ${postCardHtml(post)}
+    <div class="comments-block">
+      <div id="comments-slot">${postComments.length ? postComments.map(commentHtml).join('') : `<p style="font-size:.86rem; color:var(--muted);">No comments yet.</p>`}</div>
+      ${currentUser ? `
+        <form class="comment-form" onsubmit="return submitComment(event, ${postId})">
+          <input type="text" id="comment-input" placeholder="Write a comment…" maxlength="500" required />
+          <button class="btn signal small" type="submit">Reply</button>
+        </form>
+      ` : `<p class="form-note"><a onclick="go('login')" style="color:var(--signal); font-weight:600;">Log in</a> to leave a comment.</p>`}
+    </div>
+  `;
+}
+
+function commentHtml(c) {
+  const author = userById(c.user_id);
+  return `
+    <div class="comment">
+      <a onclick="goProfile(${c.user_id})"><img class="avatar" src="${escapeHtml(author ? author.avatar_url : '')}" alt="" /></a>
+      <div class="comment-body"><a class="cname" onclick="goProfile(${c.user_id})">${escapeHtml(author ? author.name : 'Unknown')}</a>${escapeHtml(c.body)}</div>
+    </div>
+  `;
+}
+
+async function submitComment(e, postId) {
+  e.preventDefault();
+  const input = document.getElementById('comment-input');
+  const body = input.value.trim();
+  if (!body) return false;
+  comments.push({ id: nextCommentId++, post_id: postId, user_id: currentUser.id, body });
+  await persist('comments', comments);
+  await saveIds();
+  input.value = '';
+  renderPost(postId);
+  return false;
+}
+
+/* ---------- Profile ---------- */
+let currentProfileTab = 'posts';
+function renderProfile(userId) {
+  const slot = document.getElementById('profile-slot');
+  slot.dataset.userId = userId;
+  const user = userById(userId);
+  if (!user) { slot.innerHTML = `<div class="empty-state"><h2>Profile not found</h2></div>`; return; }
+
+  const followerCount = follows.filter(f => f.followee_id === userId).length;
+  const followingCount = follows.filter(f => f.follower_id === userId).length;
+  const postCount = posts.filter(p => p.user_id === userId).length;
+  const isSelf = currentUser && currentUser.id === userId;
+  const isFollowing = currentUser ? follows.some(f => f.follower_id === currentUser.id && f.followee_id === userId) : false;
+
+  currentProfileTab = 'posts';
+
+  slot.innerHTML = `
+    <a class="back-link" onclick="go('home')">&larr; Back to feed</a>
+    <div class="profile-head">
+      <img class="avatar" src="${escapeHtml(user.avatar_url)}" alt="${escapeHtml(user.name)}" />
+      <div>
+        <h1>${escapeHtml(user.name)}</h1>
+        <p class="profile-bio">${escapeHtml(user.bio || 'No bio yet.')}</p>
+      </div>
+      ${!isSelf && currentUser ? `<div class="profile-actions"><button class="btn ${isFollowing ? 'following' : 'signal'} small" onclick="toggleFollow(${userId})">${isFollowing ? 'Following' : 'Follow'}</button></div>` : ''}
+    </div>
+    <div class="profile-stats">
+      <span><b>${postCount}</b> posts</span>
+      <span><b>${followerCount}</b> followers</span>
+      <span><b>${followingCount}</b> following</span>
+    </div>
+    <div class="tabs" id="profile-tabs">
+      <button class="active" data-tab="posts">Posts</button>
+      <button data-tab="followers">Followers</button>
+      <button data-tab="following">Following</button>
+    </div>
+    <div id="profile-tab-content"></div>
+  `;
+
+  document.querySelectorAll('#profile-tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#profile-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentProfileTab = btn.dataset.tab;
+      renderProfileTab(userId);
+    });
+  });
+
+  renderProfileTab(userId);
+}
+
+async function toggleFollow(userId) {
+  const existingIdx = follows.findIndex(f => f.follower_id === currentUser.id && f.followee_id === userId);
+  if (existingIdx >= 0) follows.splice(existingIdx, 1); else follows.push({ follower_id: currentUser.id, followee_id: userId });
+  await persist('follows', follows);
+  renderProfile(userId);
+}
+
+function renderProfileTab(userId) {
+  const content = document.getElementById('profile-tab-content');
+  if (currentProfileTab === 'posts') {
+    const list = posts.filter(p => p.user_id === userId).sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+    content.innerHTML = list.length ? list.map(postCardHtml).join('') : `<div class="empty-state"><h2>No posts yet</h2></div>`;
+  } else if (currentProfileTab === 'followers') {
+    const list = follows.filter(f => f.followee_id === userId).map(f => userById(f.follower_id)).filter(Boolean);
+    content.innerHTML = list.length ? `<div class="people-list">${list.map(personRowHtml).join('')}</div>` : `<div class="empty-state"><h2>Nobody here yet</h2></div>`;
+  } else {
+    const list = follows.filter(f => f.follower_id === userId).map(f => userById(f.followee_id)).filter(Boolean);
+    content.innerHTML = list.length ? `<div class="people-list">${list.map(personRowHtml).join('')}</div>` : `<div class="empty-state"><h2>Not following anyone yet</h2></div>`;
+  }
+}
+
+function personRowHtml(u) {
+  return `
+    <a class="person-row" onclick="goProfile(${u.id})">
+      <img class="avatar" src="${escapeHtml(u.avatar_url)}" alt="${escapeHtml(u.name)}" />
+      <div class="info"><div class="name">${escapeHtml(u.name)}</div><div class="bio">${escapeHtml(u.bio || '')}</div></div>
+    </a>
+  `;
+}
+
+/* ---------- Init ---------- */
+(async function init() {
+  await loadState();
+  renderAuthNav();
+  renderFeed();
+})();
+</script>
+</body>
+</html>
